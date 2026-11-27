@@ -81,7 +81,7 @@ MiCONE (services en ligne, crédits), portails web. À ajouter seulement sur dem
 
 1. L'agent appelle `library_list`, puis **demande la collection à Stéphan** (fenêtre de questions, candidates
    « MES APPLICATIONS », « FOLDERS », « SKYRIM FOLDERS », préselection selon la réponse à la question 4).
-2. `icons_app_kit image=assets/icon-1024.png app_name=mSOCLE folder="/Volumes/OWC 6To/TAF/DEV/mSOCLE"
+2. `icons_app_kit image=assets/icon-1024.png app_name=mSOCLE folder="/Volumes/OWC 6To/TAF/DEV/APPLICATIONS/mSOCLE"
    collection_app=… collection_folder=…`
 3. Le serveur : rend l'icône d'appli et l'icône de dossier nuit, écrit `assets/folder-1024.png` + `.icns`, pose l'icône
    sur le dossier (ancienne icône sauvegardée), range les deux dans iCONIQ (`origin` = image source), envoie la
