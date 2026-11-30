@@ -3,6 +3,7 @@
 "about.disclaimer" = "Provided as is, without warranty.";
 "about.license" = "MIT license. © 2026 Starbudweiser.";
 "about.menu" = "About iCONIQ";
+"about.support" = "Support the project";
 "about.tagline" = "Your icon library: IconJar import, browsing of your icon portals and a live link with MiCONE.";
 "about.version" = "Version %@ (%@)";
 "act.copy" = "Copy";

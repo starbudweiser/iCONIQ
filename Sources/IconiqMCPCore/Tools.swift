@@ -114,6 +114,9 @@ struct Tools {
             r.grave = bool(a, "engraved") ?? s.engraved
             let c = str(a, "folder_color") ?? s.folderColor
             if !Fabrique.couleurDossier(c, dans: &r) { throw MCPError("Unknown folder_color \"\(c)\": use \(Fabrique.couleursDossier.joined(separator: ", ")) or #rrggbb.") }
+            // Dossier à plat : ni contour (effet verre) ni ombre sous le motif.
+            r.verre = false
+            r.ombreMotif = false
         } else if let bg = str(a, "background") {
             if bg.hasPrefix("#") { r.fond = "perso"; r.couleur = bg } else { r.fond = bg }
         }
