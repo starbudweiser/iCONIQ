@@ -42,7 +42,7 @@
 "empty.search" = "No icon matches the search.";
 "empty.title" = "Your library is empty";
 "export.choose" = "Choose the export folder";
-"import.button" = "IMPORT";
+"import.button" = "Import";
 "import.files" = "SVG / PNG files…";
 "import.files.message" = "Choose icon files (SVG, PNG, ICNS…).";
 "import.folder" = "Icon folder…";
@@ -79,7 +79,7 @@
 "portal.badURL" = "Invalid address.";
 "portal.capture.help" = "Capture mode: click an icon on the page to add it";
 "portal.capture.hint" = "Capture mode: click an icon to add it to iCONIQ";
-"portal.detect" = "DETECT";
+"portal.detect" = "Detect";
 "portal.download.failed" = "The download failed.";
 "portal.download.nothing" = "No usable icon in this download.";
 "portal.edit" = "Edit portal…";

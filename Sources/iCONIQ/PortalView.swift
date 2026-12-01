@@ -22,6 +22,7 @@ private struct PortalInner: View {
         VStack(spacing: 0) {
             bar
             Rectangle().fill(Socle.C.border).frame(height: 1)
+            PendingClientBanner()
             HStack(spacing: 0) {
                 ZStack {
                     WebHost(controller: ctl)
@@ -52,13 +53,13 @@ private struct PortalInner: View {
                 TextField(L("portal.address"), text: $addressText).textFieldStyle(.plain).socle(Socle.T.body).foregroundStyle(Socle.C.accentText)
                     .focused($addressFocused).onSubmit { ctl.go(addressText) }
             }
-            .padding(.horizontal, Socle.M.space3).frame(height: Socle.M.sizeControl).background(Socle.C.bgSunken)
+            .padding(.horizontal, Socle.M.space3).frame(height: Socle.M.sizeControl).background(Socle.C.bgSunken, ignoresSafeAreaEdges: [])
             SearchField(prompt: L("portal.search", portal.name), text: $query) { ctl.search(query) }.frame(width: 230)
             BarButton(symbol: "scope", help: L("portal.capture.help"), active: ctl.capture) { ctl.capture.toggle() }
             Button(L("portal.detect")) { ctl.detect() }
                 .buttonStyle(SocleButtonStyle(.action, height: Socle.M.sizeControl)).fixedSize()
         }
-        .padding(.horizontal, Socle.M.space3).frame(height: Socle.M.sizeBar + 14).background(Socle.C.surfaceRaised)
+        .padding(.leading, Socle.M.space3).padding(.trailing, WindowConfigurator.topTrailing).frame(height: WindowConfigurator.topRow).background(Socle.C.surfaceRaised)
     }
 }
 

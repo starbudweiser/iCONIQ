@@ -13,6 +13,7 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             bar
             Rectangle().fill(Socle.C.border).frame(height: 1)
+            PendingClientBanner()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     content
@@ -37,7 +38,7 @@ struct LibraryView: View {
             BarButton(symbol: "sidebar.right", help: L("lib.inspector"), active: model.inspectorOpen) { model.inspectorOpen.toggle() }
             ImportMenu(model: model)
         }
-        .padding(.horizontal, Socle.M.space4).frame(height: Socle.M.sizeBar + 8)
+        .padding(.leading, Socle.M.space4).padding(.trailing, WindowConfigurator.topTrailing).frame(height: WindowConfigurator.topRow)
         .background(Socle.C.surfaceRaised)
     }
 

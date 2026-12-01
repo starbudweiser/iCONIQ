@@ -13,6 +13,7 @@ struct IconiqApp: App {
                 .onOpenURL { url in handle(url) }
         }
         .defaultSize(width: WindowConfigurator.defaultSize.width, height: WindowConfigurator.defaultSize.height)
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .appInfo) {

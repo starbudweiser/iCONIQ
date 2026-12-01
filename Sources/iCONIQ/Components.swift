@@ -90,7 +90,7 @@ struct SearchField: View {
         }
         .padding(.horizontal, Socle.M.space3)
         .frame(height: Socle.M.sizeControl)
-        .background(Socle.C.bgSunken)
+        .background(Socle.C.bgSunken, ignoresSafeAreaEdges: [])   // sinon le fond déborde jusqu'au bord haut de la fenêtre
     }
 }
 
@@ -121,6 +121,12 @@ struct ToastView: View {
 struct WindowConfigurator: NSViewRepresentable {
     static let minSize = NSSize(width: 1120, height: 680)
     static let defaultSize = NSSize(width: 1320, height: 904)
+    /// Rangée du haut, sur la ligne des boutons de fenêtre (règle Socle « Haut de la fenêtre »).
+    static let topRow: CGFloat = 52
+    /// Départ du nom : 20 px d'air après le bouton vert (qui finit à 72 px), autant qu'entre le bord et le bouton rouge.
+    static let brandLeading: CGFloat = 92
+    /// Marge droite minimale de la rangée du haut.
+    static let topTrailing: CGFloat = 18
 
     func makeNSView(context: Context) -> NSView { Probe() }
     func updateNSView(_ nsView: NSView, context: Context) {}
@@ -132,6 +138,15 @@ struct WindowConfigurator: NSViewRepresentable {
             done = true
             w.isRestorable = false
             w.contentMinSize = WindowConfigurator.minSize
+            // Une seule ligne en haut : contenu sous la barre de titre transparente ; la barre d'outils vide descend les boutons.
+            w.styleMask.insert(.fullSizeContentView)
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.titlebarSeparatorStyle = .none
+            let toolbar = NSToolbar(identifier: "main")
+            toolbar.showsBaselineSeparator = false
+            w.toolbar = toolbar
+            w.toolbarStyle = .unified
             // SwiftUI restaure sa propre taille juste après l'affichage : on impose la nôtre au tour suivant.
             // Deux passes : SwiftUI peut encore redimensionner la fenêtre juste après son affichage.
             for delay in [0.0, 0.3] {

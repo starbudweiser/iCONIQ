@@ -67,8 +67,8 @@ Bibliothèque d'icônes personnelle pour macOS, inspirée d'IconJar (sans lien a
 
 ### Utilisation
 
-- **Import** : bouton IMPORTER ou glisser-déposer d'une bibliothèque IconJar, d'un dossier ou de fichiers.
-- **Portails** : `+` dans la section Portails, adresse du site, modèle de recherche facultatif (`{q}` = mot cherché). DÉTECTER liste les icônes de la page ; le viseur active le mode capture (un clic = un ajout).
+- **Import** : bouton Importer ou glisser-déposer d'une bibliothèque IconJar, d'un dossier ou de fichiers.
+- **Portails** : `+` dans la section Portails, adresse du site, modèle de recherche facultatif (`{q}` = mot cherché). Détecter liste les icônes de la page ; le viseur active le mode capture (un clic = un ajout).
 - **MiCONE** : rien à régler, voir `Réglages › Lien avec MiCONE`.
 - **Pilotage par IA** : `Réglages › Pilotage IA`, cocher « Autoriser le pilotage par IA », raccorder votre IA (Claude Code, Claude Desktop, Cursor, Codex, Gemini CLI) puis l'autoriser à son premier appel. Elle peut alors fabriquer l'icône d'une appli et celle de son dossier, la poser sur le dossier et ranger les deux dans la collection que vous confirmez. Désactivé par défaut, fonctionne appli fermée, ne supprime rien, n'envoie rien sur Internet ; l'ancienne icône d'un dossier est sauvegardée.
 - Données : `~/Library/Application Support/iCONIQ/` (`ICONIQ_DATA_DIR` pour les essais).

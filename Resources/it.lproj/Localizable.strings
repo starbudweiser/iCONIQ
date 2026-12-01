@@ -42,7 +42,7 @@
 "empty.search" = "Nessuna icona corrisponde alla ricerca.";
 "empty.title" = "La tua libreria è vuota";
 "export.choose" = "Scegli la cartella di esportazione";
-"import.button" = "IMPORTA";
+"import.button" = "Importa";
 "import.files" = "File SVG / PNG…";
 "import.files.message" = "Scegli file di icone (SVG, PNG, ICNS…).";
 "import.folder" = "Cartella di icone…";
@@ -79,7 +79,7 @@
 "portal.badURL" = "Indirizzo non valido.";
 "portal.capture.help" = "Modalità cattura: clicca su un'icona della pagina per aggiungerla";
 "portal.capture.hint" = "Modalità cattura: clicca su un'icona per aggiungerla a iCONIQ";
-"portal.detect" = "RILEVA";
+"portal.detect" = "Rileva";
 "portal.download.failed" = "Download non riuscito.";
 "portal.download.nothing" = "Nessuna icona utilizzabile in questo download.";
 "portal.edit" = "Modifica il portale…";

@@ -18,8 +18,8 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .top, spacing: 0) { PendingClientBanner() }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .background(Socle.C.bg)
         .overlay(alignment: .bottom) { if let t = model.toast { ToastView(toast: t).padding(.bottom, Socle.M.space6).transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .overlay { if let p = model.progress { ProgressCard(progress: p) } }
@@ -108,11 +108,10 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Socle.M.space2) {
-                IconiqMark().foregroundStyle(Brand.color).frame(width: 22, height: 22)
-                Text(branded: "iCONIQ").socle(Socle.T.heading).foregroundStyle(Socle.C.textStrong)
+                Text(branded: "iCONIQ").font(.system(size: 15, weight: .bold)).foregroundStyle(Socle.C.textStrong)
                 Spacer()
             }
-            .padding(.horizontal, Socle.M.space4).frame(height: Socle.M.sizeBar + 8)
+            .padding(.leading, WindowConfigurator.brandLeading).frame(height: WindowConfigurator.topRow)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
@@ -147,6 +146,7 @@ struct SidebarView: View {
                 .padding(.horizontal, Socle.M.space2).padding(.bottom, Socle.M.space4)
             }
         }
+        .socleWatermark { IconiqMark() }
         .background(Socle.C.surfaceRaised)
         .alert(creating?.kind == "group" ? L("side.newGroup") : L("side.newCollection"), isPresented: Binding(get: { creating != nil }, set: { if !$0 { creating = nil } })) {
             TextField(L("common.name"), text: $newName)
