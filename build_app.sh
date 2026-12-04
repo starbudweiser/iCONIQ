@@ -15,7 +15,7 @@ BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 
 # Socle et modules communs : copies reprises à chaque build.
 [ -f "$TOOLS/DESIGN/Socle/swift/Socle.swift" ] && cp "$TOOLS/DESIGN/Socle/swift/Socle.swift" Sources/iCONIQ/Socle.swift
-[ -f "$TOOLS/MAC/_tools/shared/Updater.swift" ] && cp "$TOOLS/MAC/_tools/shared/Updater.swift" "$TOOLS/MAC/_tools/shared/UpdaterView.swift" Sources/iCONIQ/
+[ -f "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/Updater.swift" ] && cp "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/Updater.swift" "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/UpdaterView.swift" Sources/iCONIQ/
 
 if [ ! -f assets/iCONIQ.icns ]; then
     TMP="$(mktemp -d)"
@@ -84,8 +84,8 @@ PLIST
 # Édition de dev : pas de mise à jour automatique (elle remplacerait le build par la version publiée).
 [ -n "${DEV:-}" ] && /usr/libexec/PlistBuddy -c "Add :LSEnvironment:SKYRIM_TOOLS_NO_UPDATE_CHECK string 1" "$APP/Contents/Info.plist"
 
-if [ -x "$TOOLS/MAC/_tools/sign_app.sh" ]; then
-    "$TOOLS/MAC/_tools/sign_app.sh" "$APP"
+if [ -x "/Volumes/OWC 6To/TAF/DEV/_TOOLS/sign_app.sh" ]; then
+    "/Volumes/OWC 6To/TAF/DEV/_TOOLS/sign_app.sh" "$APP"
 else
     codesign --force --deep --sign - "$APP"   # signature ad hoc hors de ma machine
 fi
