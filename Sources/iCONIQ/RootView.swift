@@ -145,6 +145,8 @@ struct SidebarView: View {
                 }
                 .padding(.horizontal, Socle.M.space2).padding(.bottom, Socle.M.space4)
             }
+            // Sans cela, la liste défile jusque sous les boutons de fenêtre (zone de la barre de titre).
+            .clipped()
         }
         .socleWatermark { IconiqMark() }
         .background(Socle.C.surfaceRaised)
