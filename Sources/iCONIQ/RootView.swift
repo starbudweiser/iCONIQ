@@ -120,7 +120,7 @@ struct SidebarView: View {
                     row(.recent, "clock", L("side.recent"), nil)
                     if let m = model.collections.first(where: { $0.kind == .micone }) { row(.collection(m.id), "app.badge", m.name, m.count) }
 
-                    header(L("side.library")) {
+                    header(L("side.library"), root: true) {
                         Menu {
                             Button(L("side.newCollection")) { creating = ("collection", nil); newName = "" }
                             Button(L("side.newGroup")) { creating = ("group", nil); newName = "" }
@@ -166,13 +166,14 @@ struct SidebarView: View {
         }
     }
 
-    private func header(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
+    private func header(_ title: String, root: Bool = false, @ViewBuilder trailing: () -> some View) -> some View {
         HStack {
             Text(title.uppercased()).socle(Socle.T.eyebrow).foregroundStyle(Socle.C.textSubtle)
             Spacer()
             trailing().foregroundStyle(Socle.C.textMuted)
         }
         .padding(.horizontal, Socle.M.space2_5).padding(.top, Socle.M.space5).padding(.bottom, 4)
+        .modifier(SidebarMove(model: model, target: root ? .root : nil, item: nil))
     }
 
     private func tree(parent: String?, level: Int) -> AnyView {
@@ -180,6 +181,7 @@ struct SidebarView: View {
             ForEach(model.groups.filter { $0.parent == parent }) { g in
                 let open = model.expanded.contains(g.id)
                 row(.group(g.id), open ? "folder.fill" : "folder", g.name, nil, level: level, chevron: open)
+                    .modifier(SidebarMove(model: model, target: .group(g.id), item: .group(g.id)))
                     .contextMenu {
                         Button(L("side.newCollection")) { creating = ("collection", g.id); newName = "" }
                         Button(L("side.newGroup")) { creating = ("group", g.id); newName = "" }
@@ -192,6 +194,7 @@ struct SidebarView: View {
             ForEach(model.collections.filter { $0.group == parent && $0.kind != .micone }) { c in
                 row(.collection(c.id), c.kind == .portal ? "globe" : "photo.on.rectangle", c.name, c.count, level: level)
                     .modifier(CollectionDrop(model: model, collection: c))
+                    .modifier(SidebarMove(model: model, target: .group(c.group), item: .collection(c.id)))
                     .contextMenu {
                         Button(L("common.rename")) { renaming = .collection(c.id); renameText = c.name }
                         Menu(L("side.moveTo")) {
@@ -211,6 +214,58 @@ struct SidebarView: View {
                 if model.expanded.contains(id) { model.expanded.remove(id) } else { model.expanded.insert(id) }
             }
             model.item = item
+        }
+    }
+}
+
+/// Réorganisation à la main : un groupe ou une collection se glisse sur un groupe (il y entre), sur une collection
+/// (il se range à côté, dans le même groupe) ou sur l'en-tête « Bibliothèque » (à la racine).
+struct SidebarMove: ViewModifier {
+    enum Target { case root, group(String?) }
+    let model: AppModel
+    let target: Target?
+    let item: SidebarItem?
+    @State private var over = false
+
+    private var destination: String?? {
+        switch target { case .root: return .some(nil); case .group(let g): return .some(g); case nil: return nil }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(RoundedRectangle(cornerRadius: Socle.M.radius).stroke(Socle.C.accent, lineWidth: over ? 2 : 0).allowsHitTesting(false))
+            .modifier(Drag(model: model, item: item))
+            .onDrop(of: [.plainText], delegate: Drop(model: model, destination: destination, selfItem: item, over: $over))
+    }
+
+    /// Seuls les groupes et les collections ordinaires se glissent.
+    struct Drag: ViewModifier {
+        let model: AppModel
+        let item: SidebarItem?
+        func body(content: Content) -> some View {
+            if let item {
+                content.onDrag {
+                    model.sideDrag = item
+                    return NSItemProvider(object: "iconiq-sidebar" as NSString)
+                }
+            } else { content }
+        }
+    }
+
+    struct Drop: DropDelegate {
+        let model: AppModel
+        let destination: String??
+        let selfItem: SidebarItem?
+        @Binding var over: Bool
+        func validateDrop(info: DropInfo) -> Bool { model.sideDrag != nil && destination != nil && model.sideDrag != selfItem }
+        func dropEntered(info: DropInfo) { over = validateDrop(info: info) }
+        func dropExited(info: DropInfo) { over = false }
+        func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+        func performDrop(info: DropInfo) -> Bool {
+            over = false
+            guard let item = model.sideDrag, let dest = destination else { return false }
+            model.moveSidebar(item, into: dest)
+            return true
         }
     }
 }
@@ -246,8 +301,8 @@ struct SideRow: View {
     let action: () -> Void
     @State private var hover = false
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: Socle.M.space2) {
+        // Pas de Button : il capte la souris et empêche de glisser la ligne (réorganisation à la main).
+        HStack(spacing: Socle.M.space2) {
                 if let chevron { Image(systemName: chevron ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Socle.C.textSubtle).frame(width: 8) }
                 Image(systemName: symbol).font(.system(size: 12)).frame(width: 16).foregroundStyle(selected ? Socle.C.accentText : Socle.C.textMuted)
                 Text(title).socle(Socle.T.body).foregroundStyle(selected ? Socle.C.textStrong : Socle.C.text).lineLimit(1)
@@ -258,7 +313,8 @@ struct SideRow: View {
             .frame(height: 30)
             .background(selected ? Socle.C.surfaceSelected : (hover ? Socle.C.surfaceHover : .clear), in: RoundedRectangle(cornerRadius: Socle.M.radius))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).onHover { hover = $0 }
+        .onTapGesture(perform: action)
+        .onHover { hover = $0 }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
     }
 }

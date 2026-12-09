@@ -43,6 +43,8 @@ public final class Library: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS icons_last_used ON icons(last_used);
         CREATE INDEX IF NOT EXISTS icons_link ON icons(link_path);
         CREATE INDEX IF NOT EXISTS icons_hash ON icons(hash);
+        CREATE INDEX IF NOT EXISTS icons_name ON icons(name_norm, id);
+        CREATE INDEX IF NOT EXISTS icons_added ON icons(added DESC, name_norm);
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS portals (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, search_url TEXT DEFAULT '', sort INTEGER DEFAULT 0);
         """)
@@ -99,6 +101,7 @@ public final class Library: @unchecked Sendable {
 
     public func renameGroup(_ id: String, to name: String) { _ = try? db.run("UPDATE groups SET name=? WHERE id=?", [.text(name), .text(id)]) }
     public func renameCollection(_ id: String, to name: String) { _ = try? db.run("UPDATE collections SET name=? WHERE id=?", [.text(name), .text(id)]) }
+    public func moveGroup(_ id: String, to parent: String?) { _ = try? db.run("UPDATE groups SET parent=? WHERE id=?", [.opt(parent), .text(id)]) }
     public func moveCollection(_ id: String, to group: String?) { _ = try? db.run("UPDATE collections SET grp=? WHERE id=?", [.opt(group), .text(id)]) }
 
     public func deleteCollection(_ id: String) {
@@ -125,7 +128,8 @@ public final class Library: @unchecked Sendable {
 
     public func fileURL(_ icon: Icon) -> URL { filesDir.appendingPathComponent(icon.collection).appendingPathComponent(icon.file) }
 
-    public func icons(_ q: IconQuery, limit: Int = 100_000) -> [Icon] {
+    /// Clause WHERE, tri et paramètres d'une requête.
+    private func clauses(_ q: IconQuery) -> (where: String, order: String, args: [SQLValue])? {
         var wh: [String] = [], args: [SQLValue] = []
         switch q.scope {
         case .all: break
@@ -135,8 +139,8 @@ public final class Library: @unchecked Sendable {
         case .collection(let id): wh.append("collection=?"); args.append(.text(id))
         case .group(let id):
             let ids = collectionIDs(inGroup: id)
+            if ids.isEmpty { return nil }
             wh.append("collection IN (\(ids.map { _ in "?" }.joined(separator: ",")))"); args += ids.map { .text($0) }
-            if ids.isEmpty { return [] }
         }
         for token in Norm.fold(q.text).split(whereSeparator: { $0 == " " }) {
             wh.append("(name_norm LIKE ? OR tags_norm LIKE ?)")
@@ -151,8 +155,31 @@ public final class Library: @unchecked Sendable {
             case .size: order = "width*height DESC, name_norm"
             }
         }
-        let sql = "SELECT * FROM icons \(wh.isEmpty ? "" : "WHERE " + wh.joined(separator: " AND ")) ORDER BY \(order) LIMIT \(limit)"
-        return ((try? db.query(sql, args)) ?? []).map(Self.decode)
+        return (wh.isEmpty ? "" : "WHERE " + wh.joined(separator: " AND "), order, args)
+    }
+
+    /// Identifiants seuls, dans l'ordre d'affichage : léger, quel que soit le nombre d'icônes. L'interface charge ensuite
+    /// les icônes visibles une à une (`icon(id:)`).
+    public func iconIDs(_ q: IconQuery, limit: Int = 1_000_000) -> [String] {
+        guard let c = clauses(q) else { return [] }
+        return ((try? db.query("SELECT id FROM icons \(c.where) ORDER BY \(c.order) LIMIT \(limit)", c.args)) ?? []).compactMap { $0.string("id") }
+    }
+
+    public func icons(_ q: IconQuery, limit: Int = 100_000) -> [Icon] {
+        guard let c = clauses(q) else { return [] }
+        return ((try? db.query("SELECT * FROM icons \(c.where) ORDER BY \(c.order) LIMIT \(limit)", c.args)) ?? []).map(Self.decode)
+    }
+
+    /// Icônes par identifiants (ordre non garanti), par paquets.
+    public func icons(ids: [String]) -> [Icon] {
+        var out: [Icon] = []
+        out.reserveCapacity(ids.count)
+        for start in stride(from: 0, to: ids.count, by: 500) {
+            let chunk = Array(ids[start..<min(start + 500, ids.count)])
+            let rows = (try? db.query("SELECT * FROM icons WHERE id IN (\(chunk.map { _ in "?" }.joined(separator: ",")))", chunk.map { .text($0) })) ?? []
+            out += rows.map(Self.decode)
+        }
+        return out
     }
 
     public func icon(id: String) -> Icon? { (try? db.query("SELECT * FROM icons WHERE id=?", [.text(id)]))?.first.map(Self.decode) }

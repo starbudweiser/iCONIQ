@@ -10,12 +10,16 @@ public struct DBError: Error, CustomStringConvertible {
     public var description: String { message }
 }
 
+/// Une ligne de résultat : les valeurs sont dans un tableau, les noms de colonnes (partagés par toutes les lignes
+/// d'une requête) dans une table construite une seule fois. Évite un dictionnaire et ses chaînes par ligne.
 public struct Row {
-    fileprivate let values: [String: SQLValue]
-    public func string(_ k: String) -> String? { if case .text(let s)? = values[k] { return s }; return nil }
-    public func int(_ k: String) -> Int { if case .int(let i)? = values[k] { return Int(i) }; return 0 }
+    fileprivate let index: [String: Int]
+    fileprivate let values: [SQLValue]
+    private func value(_ k: String) -> SQLValue? { index[k].map { values[$0] } }
+    public func string(_ k: String) -> String? { if case .text(let s)? = value(k) { return s }; return nil }
+    public func int(_ k: String) -> Int { if case .int(let i)? = value(k) { return Int(i) }; return 0 }
     public func double(_ k: String) -> Double {
-        switch values[k] { case .double(let d)?: return d; case .int(let i)?: return Double(i); default: return 0 }
+        switch value(k) { case .double(let d)?: return d; case .int(let i)?: return Double(i); default: return 0 }
     }
 }
 
@@ -32,7 +36,7 @@ public final class Database: @unchecked Sendable {
             throw DBError(message: m)
         }
         sqlite3_busy_timeout(db, 5000)
-        if !readOnly { try exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;") }
+        if !readOnly { try exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-32768; PRAGMA mmap_size=268435456;") }
     }
 
     deinit { sqlite3_close(db) }
@@ -63,21 +67,23 @@ public final class Database: @unchecked Sendable {
         defer { sqlite3_finalize(st) }
         var rows: [Row] = []
         let n = sqlite3_column_count(st)
+        var index: [String: Int] = [:]
+        for i in 0..<n { index[String(cString: sqlite3_column_name(st, i))] = Int(i) }
         while true {
             let rc = sqlite3_step(st)
             if rc == SQLITE_DONE { break }
             guard rc == SQLITE_ROW else { throw DBError(message: String(cString: sqlite3_errmsg(db))) }
-            var v: [String: SQLValue] = [:]
+            var v: [SQLValue] = []
+            v.reserveCapacity(Int(n))
             for i in 0..<n {
-                let name = String(cString: sqlite3_column_name(st, i))
                 switch sqlite3_column_type(st, i) {
-                case SQLITE_INTEGER: v[name] = .int(sqlite3_column_int64(st, i))
-                case SQLITE_FLOAT: v[name] = .double(sqlite3_column_double(st, i))
-                case SQLITE_TEXT: v[name] = .text(String(cString: sqlite3_column_text(st, i)))
-                default: v[name] = .null
+                case SQLITE_INTEGER: v.append(.int(sqlite3_column_int64(st, i)))
+                case SQLITE_FLOAT: v.append(.double(sqlite3_column_double(st, i)))
+                case SQLITE_TEXT: v.append(.text(String(cString: sqlite3_column_text(st, i))))
+                default: v.append(.null)
                 }
             }
-            rows.append(Row(values: v))
+            rows.append(Row(index: index, values: v))
         }
         return rows
     }

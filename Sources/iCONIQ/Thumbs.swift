@@ -10,25 +10,44 @@ final class Thumbs: @unchecked Sendable {
         let q = OperationQueue(); q.maxConcurrentOperationCount = 6; q.qualityOfService = .userInitiated; return q
     }()
 
-    init() { mem.countLimit = 4000 }
+    private let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+
+    /// Mémoire bornée par le poids des images (≈ 96 Mo), pas par leur nombre ; vidée en cas de pression mémoire.
+    init() {
+        mem.totalCostLimit = 96 * 1024 * 1024
+        pressure.setEventHandler { [mem] in mem.removeAllObjects() }
+        pressure.resume()
+    }
+
+    /// Drapeau d'annulation : une vignette sortie de l'écran avant son tour n'est pas calculée.
+    private final class Cancel: @unchecked Sendable {
+        private let lock = NSLock(); private var done = false
+        var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return done }
+        func cancel() { lock.lock(); done = true; lock.unlock() }
+    }
 
     func image(for icon: Icon, lib: Library, side: Int) async -> NSImage? {
         let key = "\(icon.id)-\(side)-\(icon.file)" as NSString
         if let m = mem.object(forKey: key) { return m }
         let url = lib.fileURL(icon)
         let disk = lib.cacheDir.appendingPathComponent("thumbs/\(side)/\(icon.id).png")
-        return await withCheckedContinuation { cont in
+        let flag = Cancel()
+        let cost = side * side * 4
+        return await withTaskCancellationHandler {
+          await withCheckedContinuation { cont in
             queue.addOperation { [mem] in
+                if flag.cancelled { cont.resume(returning: nil); return }
                 if let img = NSImage(contentsOf: disk), (try? disk.checkResourceIsReachable()) == true {
-                    mem.setObject(img, forKey: key); cont.resume(returning: img); return
+                    mem.setObject(img, forKey: key, cost: cost); cont.resume(returning: img); return
                 }
                 guard let img = Self.render(url: url, fmt: icon.fmt, px: side) else { cont.resume(returning: nil); return }
-                mem.setObject(img, forKey: key)
+                mem.setObject(img, forKey: key, cost: cost)
                 try? FileManager.default.createDirectory(at: disk.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if let rep = img.representations.first as? NSBitmapImageRep, let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: disk) }
                 cont.resume(returning: img)
             }
-        }
+          }
+        } onCancel: { flag.cancel() }
     }
 
     func forget() { mem.removeAllObjects() }

@@ -9,6 +9,9 @@ enum SidebarItem: Hashable {
     case group(String), collection(String), portal(String)
 }
 
+/// Enveloppe d'une icône pour NSCache.
+final class IconBox { let icon: Icon; init(_ i: Icon) { icon = i } }
+
 struct Toast: Equatable { var id = UUID(); var text: String; var error = false }
 
 struct ImportProgress { var title: String; var fraction: Double; var detail: String }
@@ -21,10 +24,16 @@ final class AppModel: ObservableObject {
     @Published var item: SidebarItem = .all { didSet { if item != oldValue { selection = []; reload() } } }
     @Published var search = "" { didSet { if search != oldValue { debounceReload() } } }
     @Published var sort: IconSort = .name { didSet { reload() } }
-    @Published private(set) var icons: [Icon] = []
+    /// Identifiants des icônes affichées, dans l'ordre : seul ce tableau léger grandit avec la bibliothèque.
+    /// Les icônes elles-mêmes se chargent à la demande (`icon(_:)`) dans un cache borné.
+    @Published private(set) var iconIDs: [String] = []
+    private let iconCache: NSCache<NSString, IconBox> = { let c = NSCache<NSString, IconBox>(); c.countLimit = 3000; return c }()
+    private var selectedCache: (ids: Set<String>, icons: [Icon])?
     @Published var selection: Set<String> = []
     /// Icônes en cours de glisser (déplacement vers une collection de la barre latérale).
     var dragIDs: [String] = []
+    /// Groupe ou collection en cours de glisser dans la barre latérale (réorganisation).
+    var sideDrag: SidebarItem?
     @Published var groups: [IconGroup] = []
     @Published var collections: [IconCollection] = []
     @Published var portals: [Portal] = []
@@ -71,15 +80,19 @@ final class AppModel: ObservableObject {
 
     func reload() {
         refreshSidebar()
-        guard let q = query else { icons = []; return }
+        guard let q = query else { iconIDs = []; iconCache.removeAllObjects(); return }
         generation += 1
         let g = generation, lib = lib
         Task.detached(priority: .userInitiated) {
-            let r = lib.icons(q)
+            let r = lib.iconIDs(q)
             await MainActor.run {
                 guard g == self.generation else { return }
-                self.icons = r
-                self.selection = self.selection.intersection(Set(r.map(\.id)))
+                self.iconCache.removeAllObjects(); self.selectedCache = nil
+                self.iconIDs = r
+                if !self.selection.isEmpty {
+                    let keep = self.selection.count > 64 ? self.selection.intersection(Set(r)) : self.selection.filter { id in r.contains(id) }
+                    if keep != self.selection { self.selection = keep }
+                }
             }
         }
     }
@@ -89,7 +102,21 @@ final class AppModel: ObservableObject {
         debounce = Task { try? await Task.sleep(nanoseconds: 180_000_000); if !Task.isCancelled { reload() } }
     }
 
-    var selectedIcons: [Icon] { icons.filter { selection.contains($0.id) } }
+    /// Une icône par identifiant, chargée dans la base au besoin (cache borné à 3000).
+    func icon(_ id: String) -> Icon? {
+        if let b = iconCache.object(forKey: id as NSString) { return b.icon }
+        guard let i = lib.icon(id: id) else { return nil }
+        iconCache.setObject(IconBox(i), forKey: id as NSString)
+        return i
+    }
+
+    /// Icônes sélectionnées (mémorisées tant que la sélection ne change pas), triées par nom.
+    var selectedIcons: [Icon] {
+        if let c = selectedCache, c.ids == selection { return c.icons }
+        let list = (selection.count > 50 ? lib.icons(ids: Array(selection)) : selection.compactMap { icon($0) }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        selectedCache = (selection, list)
+        return list
+    }
 
     var title: String {
         switch item {
@@ -111,8 +138,8 @@ final class AppModel: ObservableObject {
     // MARK: Sélection
 
     func click(_ icon: Icon, command: Bool, shift: Bool) {
-        if shift, let a = anchor, let i = icons.firstIndex(where: { $0.id == a }), let j = icons.firstIndex(where: { $0.id == icon.id }) {
-            selection = Set(icons[min(i, j)...max(i, j)].map(\.id))
+        if shift, let a = anchor, let i = iconIDs.firstIndex(of: a), let j = iconIDs.firstIndex(of: icon.id) {
+            selection = Set(iconIDs[min(i, j)...max(i, j)])
         } else if command {
             if selection.contains(icon.id) { selection.remove(icon.id) } else { selection.insert(icon.id) }
             anchor = icon.id
@@ -139,10 +166,29 @@ final class AppModel: ObservableObject {
         reload()
     }
 
+    /// Groupe ou collection de la barre latérale déposé dans un groupe (`nil` : à la racine).
+    func moveSidebar(_ item: SidebarItem, into group: String?) {
+        defer { sideDrag = nil }
+        switch item {
+        case .collection(let id):
+            guard collections.first(where: { $0.id == id })?.group != group else { return }
+            lib.moveCollection(id, to: group)
+        case .group(let id):
+            // Pas dans lui-même ni dans un de ses descendants.
+            var up = group
+            while let g = up { if g == id { return }; up = groups.first { $0.id == g }?.parent }
+            guard groups.first(where: { $0.id == id })?.parent != group else { return }
+            lib.moveGroup(id, to: group)
+        default: return
+        }
+        if let group { expanded.insert(group) }
+        refreshSidebar()
+    }
+
     /// Icônes déposées sur une collection de la barre latérale.
     func moveDragged(to collection: IconCollection) {
         let ids = Set(dragIDs); dragIDs = []
-        let list = icons.filter { ids.contains($0.id) && $0.collection != collection.id }
+        let list = lib.icons(ids: Array(ids)).filter { $0.collection != collection.id }
         guard !list.isEmpty else { return }
         move(list, to: collection.id)
         refreshSidebar()

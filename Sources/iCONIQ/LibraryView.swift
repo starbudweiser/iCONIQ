@@ -45,7 +45,7 @@ struct LibraryView: View {
     /// Barre d'état : nombre d'icônes à gauche ; fond d'aperçu, tri et taille des vignettes à droite.
     private var statusBar: some View {
         HStack(spacing: Socle.M.space3) {
-            Text(L("lib.count", model.icons.count) + (model.selection.isEmpty ? "" : " · " + L("lib.selected", model.selection.count)))
+            Text(L("lib.count", model.iconIDs.count) + (model.selection.isEmpty ? "" : " · " + L("lib.selected", model.selection.count)))
                 .socle(Socle.T.meta).foregroundStyle(Socle.C.textSubtle).lineLimit(1)
             Spacer()
             Menu {
@@ -71,15 +71,17 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.icons.isEmpty {
+        if model.iconIDs.isEmpty {
             EmptyLibrary(model: model)
         } else {
             GeometryReader { geo in
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: tile, maximum: tile + 40), spacing: Socle.M.space3)], spacing: Socle.M.space3) {
-                        ForEach(model.icons) { icon in
-                            IconCell(model: model, icon: icon, selected: model.selection.contains(icon.id), tile: tile, bg: PreviewBG(rawValue: bg) ?? .checker)
-                                .background(GeometryReader { g in Color.clear.preference(key: CellFramesKey.self, value: [icon.id: g.frame(in: .named("grid"))]) })
+                        ForEach(model.iconIDs, id: \.self) { id in
+                            if let icon = model.icon(id) {
+                                IconCell(model: model, icon: icon, selected: model.selection.contains(id), tile: tile, bg: PreviewBG(rawValue: bg) ?? .checker)
+                                    .background(GeometryReader { g in Color.clear.preference(key: CellFramesKey.self, value: [id: g.frame(in: .named("grid"))]) })
+                            }
                         }
                     }
                     .padding(Socle.M.space4)
@@ -97,11 +99,11 @@ struct LibraryView: View {
             .onKeyPress(.escape) { model.selection = []; return .handled }
             .onKeyPress(characters: CharacterSet(charactersIn: "a"), phases: .down) { press in
                 guard press.modifiers == .command else { return .ignored }
-                model.selection = Set(model.icons.map(\.id))
+                model.selection = Set(model.iconIDs)
                 return .handled
             }
             .onKeyPress(characters: CharacterSet(charactersIn: "c"), phases: .down) { press in
-                guard press.modifiers == .command, let icon = model.selectedIcons.first else { return .ignored }
+                guard press.modifiers == .command, model.selection.count == 1, let icon = model.selection.first.flatMap({ model.icon($0) }) else { return .ignored }
                 model.copy(icon)
                 return .handled
             }
@@ -239,7 +241,7 @@ struct IconCell: View {
 struct IconMenu: View {
     @ObservedObject var model: AppModel
     let icon: Icon
-    private var targets: [Icon] { model.selection.contains(icon.id) ? model.selectedIcons : [icon] }
+    private var targets: [Icon] { model.selection.contains(icon.id) && model.selection.count > 1 ? model.selectedIcons : [icon] }
     var body: some View {
         Button(L("act.copy")) { model.copy(icon) }
         if icon.fmt == "svg" { Button(L("act.copySVG")) { IconExport.copySVGCode(icon, lib: model.lib); model.say(L("toast.copiedCode")) } }
@@ -264,7 +266,7 @@ struct InspectorView: View {
     @State private var preview: NSImage?
     @AppStorage("previewBG") private var bg = PreviewBG.checker.rawValue
 
-    private var single: Icon? { model.selectedIcons.count == 1 ? model.selectedIcons[0] : nil }
+    private var single: Icon? { model.selection.count == 1 ? model.selection.first.flatMap { model.icon($0) } : nil }
 
     var body: some View {
         Group {

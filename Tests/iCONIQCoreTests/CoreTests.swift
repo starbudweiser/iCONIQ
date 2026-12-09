@@ -63,8 +63,13 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.collections, 1); XCTAssertEqual(r.icons, 1); XCTAssertEqual(r.missing, 1)
         let icons = lib.icons(IconQuery())
         XCTAssertEqual(icons.first?.name, "Star"); XCTAssertTrue(icons.first!.starred); XCTAssertEqual(icons.first?.tags, "a,b")
-        XCTAssertEqual(lib.groups().first?.name, "Racine")
-        XCTAssertEqual(lib.collections().first?.group, lib.groups().first?.id)
+        let root = try XCTUnwrap(lib.groups().first { $0.name == "iCONJAR" })
+        XCTAssertNil(root.parent)
+        let racine = try XCTUnwrap(lib.groups().first { $0.name == "Racine" })
+        XCTAssertEqual(racine.parent, root.id)
+        XCTAssertEqual(lib.collections().first?.group, racine.id)
+        lib.moveGroup(racine.id, to: nil)
+        XCTAssertNil(lib.groups().first { $0.name == "Racine" }?.parent)
     }
 
     func testFolderImport() throws {
@@ -130,5 +135,18 @@ final class CoreTests: XCTestCase {
         let c = CaptureCandidate(key: "k", kind: "svg", url: "", svg: "<svg viewBox=\"0 0 1 1\"><script>x</script></svg>", name: "n", width: 1, height: 1)
         let (data, fmt) = try await WebCapture.fetch(c, referer: "")
         XCTAssertEqual(fmt, "svg"); XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("script")); XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("xmlns"))
+    }
+
+    /// Mesure sur une vraie bibliothèque : ICONIQ_BENCH_ROOT=<dossier de données> swift test --filter testBench
+    func testBench() throws {
+        guard let root = ProcessInfo.processInfo.environment["ICONIQ_BENCH_ROOT"] else { return }
+        let lib = try Library(root: URL(fileURLWithPath: root))
+        func time(_ label: String, _ f: () -> Int) { let t = Date(); let n = f(); print("BENCH \(label): \(n) en \(Int(Date().timeIntervalSince(t) * 1000)) ms") }
+        time("ids tout") { lib.iconIDs(IconQuery()).count }
+        time("lignes tout (ancien chemin)") { lib.icons(IconQuery()).count }
+        time("ids recherche 'arrow'") { lib.iconIDs(IconQuery(text: "arrow")).count }
+        time("ids par ajout") { lib.iconIDs(IconQuery(sort: .added)).count }
+        let ids = lib.iconIDs(IconQuery())
+        time("60 icônes visibles") { (0..<60).compactMap { lib.icon(id: ids[$0 * 300]) }.count }
     }
 }

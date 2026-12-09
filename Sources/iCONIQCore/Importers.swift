@@ -17,7 +17,8 @@ public enum IconJarImporter {
 
     /// Importe tout : groupes, collections, icônes (SVG et bitmaps), étiquettes, favoris. Les fichiers sont copiés dans iCONIQ.
     @discardableResult
-    public static func importLibrary(at url: URL, into lib: Library, progress: ProgressHandler = { _, _ in }) throws -> ImportReport {
+    /// Tout est rangé sous un groupe racine (`rootGroupName`, « iCONJAR » par défaut) pour pouvoir trier ensuite à la main ; `nil` : à la racine, comme IconJar.
+    public static func importLibrary(at url: URL, into lib: Library, rootGroupName: String? = "iCONJAR", progress: ProgressHandler = { _, _ in }) throws -> ImportReport {
         guard isLibrary(url) else { return try importPackage(at: url, into: lib, progress: progress) }
         let src = try Database(path: url.appendingPathComponent("Jars.db").path, readOnly: true)
         var report = ImportReport()
@@ -27,9 +28,11 @@ public enum IconJarImporter {
         var groupID: [Int: String] = [:]
         let groupRows = try src.query("SELECT Z_PK, ZGROUP, ZNAME, ZSORT FROM ZIJGROUP ORDER BY ZSORT")
         for r in groupRows { groupID[r.int("Z_PK")] = UUID().uuidString }
+        var root: String?
         try lib.db.transaction {
+            if let name = rootGroupName { root = try lib.addGroup(name: name).id }
             for r in groupRows {
-                let parent = r.int("ZGROUP") > 0 ? groupID[r.int("ZGROUP")] : nil
+                let parent = r.int("ZGROUP") > 0 ? groupID[r.int("ZGROUP")] : root
                 try lib.addGroup(name: r.string("ZNAME") ?? "?", parent: parent, id: groupID[r.int("Z_PK")]!, sort: r.int("ZSORT"))
             }
         }
@@ -40,7 +43,7 @@ public enum IconJarImporter {
         for r in collRows {
             let id = UUID().uuidString
             collID[r.int("Z_PK")] = (id, r.string("ZIDENTIFIER") ?? "")
-            let g = r.int("ZGROUP") > 0 ? groupID[r.int("ZGROUP")] : nil
+            let g = r.int("ZGROUP") > 0 ? groupID[r.int("ZGROUP")] : root
             try lib.addCollection(name: r.string("ZNAME") ?? "?", group: g, author: r.string("ZAUTHOR") ?? "", id: id, sort: r.int("ZSORT"))
             report.collections += 1
         }
