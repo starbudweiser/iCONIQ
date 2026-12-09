@@ -45,6 +45,7 @@ public final class Library: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS icons_hash ON icons(hash);
         CREATE INDEX IF NOT EXISTS icons_name ON icons(name_norm, id);
         CREATE INDEX IF NOT EXISTS icons_added ON icons(added DESC, name_norm);
+        CREATE TABLE IF NOT EXISTS separators (id TEXT PRIMARY KEY, parent TEXT NOT NULL DEFAULT '', after TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS portals (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, search_url TEXT DEFAULT '', sort INTEGER DEFAULT 0);
         """)
@@ -99,6 +100,23 @@ public final class Library: @unchecked Sendable {
         return try addCollection(name: name, group: group, kind: kind, sourceURL: sourceURL)
     }
 
+    // MARK: Séparateurs
+
+    public func separators() -> [Separator] {
+        ((try? db.query("SELECT * FROM separators ORDER BY rowid")) ?? []).map {
+            Separator(id: $0.string("id") ?? "", parent: $0.string("parent") ?? "", after: $0.string("after") ?? "", name: $0.string("name") ?? "")
+        }
+    }
+    @discardableResult
+    public func addSeparator(parent: String, after: String, name: String = "") -> Separator {
+        let s = Separator(id: UUID().uuidString, parent: parent, after: after, name: name)
+        _ = try? db.run("INSERT INTO separators (id,parent,after,name) VALUES (?,?,?,?)", [.text(s.id), .text(parent), .text(after), .text(name)])
+        return s
+    }
+    public func moveSeparator(_ id: String, parent: String, after: String) { _ = try? db.run("UPDATE separators SET parent=?, after=? WHERE id=?", [.text(parent), .text(after), .text(id)]) }
+    public func renameSeparator(_ id: String, to name: String) { _ = try? db.run("UPDATE separators SET name=? WHERE id=?", [.text(name), .text(id)]) }
+    public func deleteSeparator(_ id: String) { _ = try? db.run("DELETE FROM separators WHERE id=?", [.text(id)]) }
+
     public func renameGroup(_ id: String, to name: String) { _ = try? db.run("UPDATE groups SET name=? WHERE id=?", [.text(name), .text(id)]) }
     public func renameCollection(_ id: String, to name: String) { _ = try? db.run("UPDATE collections SET name=? WHERE id=?", [.text(name), .text(id)]) }
     public func moveGroup(_ id: String, to parent: String?) { _ = try? db.run("UPDATE groups SET parent=? WHERE id=?", [.opt(parent), .text(id)]) }
@@ -113,6 +131,7 @@ public final class Library: @unchecked Sendable {
     public func deleteGroup(_ id: String) {
         for c in collections() where c.group == id { deleteCollection(c.id) }
         for g in groups() where g.parent == id { deleteGroup(g.id) }
+        _ = try? db.run("DELETE FROM separators WHERE parent=?", [.text(id)])
         _ = try? db.run("DELETE FROM groups WHERE id=?", [.text(id)])
     }
 

@@ -34,6 +34,9 @@ final class AppModel: ObservableObject {
     var dragIDs: [String] = []
     /// Groupe ou collection en cours de glisser dans la barre latérale (réorganisation).
     var sideDrag: SidebarItem?
+    @Published var separators: [Separator] = []
+    /// Séparateur en cours de glisser dans la barre latérale.
+    var sepDrag: String?
     @Published var groups: [IconGroup] = []
     @Published var collections: [IconCollection] = []
     @Published var portals: [Portal] = []
@@ -62,7 +65,7 @@ final class AppModel: ObservableObject {
     // MARK: Données
 
     func refreshSidebar() {
-        groups = lib.groups(); collections = lib.collections(); portals = lib.portals(); total = lib.totalCount(); linkedCount = lib.linkedCount()
+        groups = lib.groups(); separators = lib.separators(); collections = lib.collections(); portals = lib.portals(); total = lib.totalCount(); linkedCount = lib.linkedCount()
     }
 
     var query: IconQuery? {
@@ -164,6 +167,18 @@ final class AppModel: ObservableObject {
     func move(_ list: [Icon], to collection: String) {
         for i in list { lib.update(i.id, collection: collection) }
         reload()
+    }
+
+    // MARK: Séparateurs (bibliothèque)
+
+    func addSeparator(parent: String, after: String) { lib.addSeparator(parent: parent, after: after); refreshSidebar() }
+    func renameSeparator(_ id: String, to name: String) { lib.renameSeparator(id, to: name.trimmingCharacters(in: .whitespacesAndNewlines)); refreshSidebar() }
+    func deleteSeparator(_ id: String) { lib.deleteSeparator(id); refreshSidebar() }
+    func moveSeparator(_ id: String, parent: String, after: String) {
+        defer { sepDrag = nil }
+        lib.moveSeparator(id, parent: parent, after: after)
+        if !parent.isEmpty { expanded.insert(parent) }
+        refreshSidebar()
     }
 
     /// Groupe ou collection de la barre latérale déposé dans un groupe (`nil` : à la racine).

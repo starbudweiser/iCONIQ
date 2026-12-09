@@ -203,3 +203,8 @@
 "mcp.log.open" = "Mostra tutto";
 "mcp.banner.title" = "%@ chiede di controllare iCONIQ";
 "mcp.banner.text" = "Potrà creare icone, applicarle alle cartelle e archiviarle. Nulla verrà eliminato.";
+"side.sep.new" = "Nuovo separatore";
+"side.sep.add" = "Aggiungi un separatore sotto";
+"side.sep.rename" = "Rinomina separatore";
+"side.sep.delete" = "Elimina separatore";
+"side.sep.label" = "Nome del separatore (facoltativo)";

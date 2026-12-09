@@ -203,3 +203,8 @@
 "mcp.log.open" = "Show all";
 "mcp.banner.title" = "%@ asks to control iCONIQ";
 "mcp.banner.text" = "It will be able to make icons, set them on folders and file them. Nothing will be deleted.";
+"side.sep.new" = "New separator";
+"side.sep.add" = "Add a separator below";
+"side.sep.rename" = "Rename separator";
+"side.sep.delete" = "Delete separator";
+"side.sep.label" = "Separator name (optional)";

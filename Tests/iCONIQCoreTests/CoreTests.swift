@@ -137,6 +137,17 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fmt, "svg"); XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("script")); XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("xmlns"))
     }
 
+    func testSeparators() throws {
+        let lib = try Library(root: tmp())
+        let g = try lib.addGroup(name: "A")
+        let s1 = lib.addSeparator(parent: "", after: g.id, name: "Perso")
+        lib.moveSeparator(s1.id, parent: g.id, after: "")
+        lib.renameSeparator(s1.id, to: "Pro")
+        XCTAssertEqual(lib.separators().first?.parent, g.id); XCTAssertEqual(lib.separators().first?.name, "Pro")
+        lib.deleteGroup(g.id)
+        XCTAssertTrue(lib.separators().isEmpty)
+    }
+
     /// Mesure sur une vraie bibliothèque : ICONIQ_BENCH_ROOT=<dossier de données> swift test --filter testBench
     func testBench() throws {
         guard let root = ProcessInfo.processInfo.environment["ICONIQ_BENCH_ROOT"] else { return }

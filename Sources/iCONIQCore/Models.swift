@@ -7,6 +7,15 @@ public struct IconGroup: Identifiable, Hashable, Sendable {
     public var sort: Int
 }
 
+/// Séparateur visuel de la barre latérale (bibliothèque seulement) : `parent` = groupe qui le contient ("" : racine),
+/// `after` = identifiant de l'élément qu'il suit ("" : tout en haut ; introuvable : en bas).
+public struct Separator: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var parent: String
+    public var after: String
+    public var name: String
+}
+
 public enum CollectionKind: String, Sendable { case normal, micone, portal }
 
 public struct IconCollection: Identifiable, Hashable, Sendable {

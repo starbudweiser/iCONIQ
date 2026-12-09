@@ -104,6 +104,8 @@ struct SidebarView: View {
     @State private var renameText = ""
     @State private var creating: (kind: String, parent: String?)?
     @State private var newName = ""
+    @State private var renamingSep: Separator?
+    @State private var sepName = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -124,6 +126,8 @@ struct SidebarView: View {
                         Menu {
                             Button(L("side.newCollection")) { creating = ("collection", nil); newName = "" }
                             Button(L("side.newGroup")) { creating = ("group", nil); newName = "" }
+                            Divider()
+                            Button(L("side.sep.new")) { model.addSeparator(parent: "", after: "~") }
                         } label: { Image(systemName: "plus").font(.system(size: 11, weight: .bold)) }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 20)
                     }
@@ -159,6 +163,11 @@ struct SidebarView: View {
             }
             Button(L("common.cancel"), role: .cancel) { creating = nil }
         }
+        .alert(L("side.sep.rename"), isPresented: Binding(get: { renamingSep != nil }, set: { if !$0 { renamingSep = nil } })) {
+            TextField(L("side.sep.label"), text: $sepName)
+            Button(L("common.rename.ok")) { if let r = renamingSep { model.renameSeparator(r.id, to: sepName) }; renamingSep = nil }
+            Button(L("common.cancel"), role: .cancel) { renamingSep = nil }
+        }
         .alert(L("common.rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L("common.name"), text: $renameText)
             Button(L("common.rename.ok")) { if let r = renaming, !renameText.trimmingCharacters(in: .whitespaces).isEmpty { model.rename(r, to: renameText) }; renaming = nil }
@@ -173,36 +182,63 @@ struct SidebarView: View {
             trailing().foregroundStyle(Socle.C.textMuted)
         }
         .padding(.horizontal, Socle.M.space2_5).padding(.top, Socle.M.space5).padding(.bottom, 4)
-        .modifier(SidebarMove(model: model, target: root ? .root : nil, item: nil))
+        .modifier(SidebarMove(model: model, target: root ? .root : nil, item: nil, anchor: root ? ("", "") : nil))
+    }
+
+    private enum Entry: Identifiable {
+        case group(IconGroup), collection(IconCollection), sep(Separator)
+        var id: String { switch self { case .group(let g): return "g" + g.id; case .collection(let c): return "c" + c.id; case .sep(let s): return "s" + s.id } }
+    }
+
+    /// Éléments d'un groupe dans l'ordre d'affichage : groupes puis collections, chaque séparateur après l'élément qu'il suit.
+    private func entries(parent: String?) -> [Entry] {
+        let key = parent ?? ""
+        let seps = model.separators.filter { $0.parent == key }
+        var out: [Entry] = seps.filter { $0.after.isEmpty }.map { .sep($0) }
+        func append(_ e: Entry, id: String) { out.append(e); out += seps.filter { $0.after == id }.map { .sep($0) } }
+        for g in model.groups.filter({ $0.parent == parent }) { append(.group(g), id: g.id) }
+        for c in model.collections.filter({ $0.group == parent && $0.kind != .micone }) { append(.collection(c), id: c.id) }
+        let placed = Set(out.map(\.id))
+        out += seps.filter { !placed.contains("s" + $0.id) }.map { .sep($0) }
+        return out
     }
 
     private func tree(parent: String?, level: Int) -> AnyView {
-        AnyView(Group {
-            ForEach(model.groups.filter { $0.parent == parent }) { g in
+        AnyView(ForEach(entries(parent: parent)) { e in
+            switch e {
+            case .group(let g):
                 let open = model.expanded.contains(g.id)
                 row(.group(g.id), open ? "folder.fill" : "folder", g.name, nil, level: level, chevron: open)
-                    .modifier(SidebarMove(model: model, target: .group(g.id), item: .group(g.id)))
+                    .modifier(SidebarMove(model: model, target: .group(g.id), item: .group(g.id), anchor: (g.parent ?? "", g.id)))
                     .contextMenu {
                         Button(L("side.newCollection")) { creating = ("collection", g.id); newName = "" }
                         Button(L("side.newGroup")) { creating = ("group", g.id); newName = "" }
                         Button(L("common.rename")) { renaming = .group(g.id); renameText = g.name }
+                        Button(L("side.sep.add")) { model.addSeparator(parent: g.parent ?? "", after: g.id) }
                         Divider()
                         Button(L("common.delete"), role: .destructive) { model.deleteSidebar(.group(g.id)) }
                     }
                 if open { tree(parent: g.id, level: level + 1) }
-            }
-            ForEach(model.collections.filter { $0.group == parent && $0.kind != .micone }) { c in
+            case .collection(let c):
                 row(.collection(c.id), c.kind == .portal ? "globe" : "photo.on.rectangle", c.name, c.count, level: level)
                     .modifier(CollectionDrop(model: model, collection: c))
-                    .modifier(SidebarMove(model: model, target: .group(c.group), item: .collection(c.id)))
+                    .modifier(SidebarMove(model: model, target: .group(c.group), item: .collection(c.id), anchor: (c.group ?? "", c.id)))
                     .contextMenu {
                         Button(L("common.rename")) { renaming = .collection(c.id); renameText = c.name }
+                        Button(L("side.sep.add")) { model.addSeparator(parent: c.group ?? "", after: c.id) }
                         Menu(L("side.moveTo")) {
                             Button(L("side.root")) { model.lib.moveCollection(c.id, to: nil); model.refreshSidebar() }
                             ForEach(model.groups) { g in Button(g.name) { model.lib.moveCollection(c.id, to: g.id); model.refreshSidebar() } }
                         }
                         Divider()
                         Button(L("common.delete"), role: .destructive) { model.deleteSidebar(.collection(c.id)) }
+                    }
+            case .sep(let sp):
+                SeparatorRow(sep: sp, level: level)
+                    .onDrag { model.sepDrag = sp.id; return NSItemProvider(object: "iconiq-separator" as NSString) }
+                    .contextMenu {
+                        Button(L("side.sep.rename")) { renamingSep = sp; sepName = sp.name }
+                        Button(L("side.sep.delete"), role: .destructive) { model.deleteSeparator(sp.id) }
                     }
             }
         })
@@ -226,6 +262,7 @@ struct SidebarMove: ViewModifier {
     let model: AppModel
     let target: Target?
     let item: SidebarItem?
+    var anchor: (parent: String, id: String)?
     @State private var over = false
 
     private var destination: String?? {
@@ -236,7 +273,7 @@ struct SidebarMove: ViewModifier {
         content
             .overlay(RoundedRectangle(cornerRadius: Socle.M.radius).stroke(Socle.C.accent, lineWidth: over ? 2 : 0).allowsHitTesting(false))
             .modifier(Drag(model: model, item: item))
-            .onDrop(of: [.plainText], delegate: Drop(model: model, destination: destination, selfItem: item, over: $over))
+            .onDrop(of: [.plainText], delegate: Drop(model: model, destination: destination, selfItem: item, anchor: anchor, over: $over))
     }
 
     /// Seuls les groupes et les collections ordinaires se glissent.
@@ -257,13 +294,17 @@ struct SidebarMove: ViewModifier {
         let model: AppModel
         let destination: String??
         let selfItem: SidebarItem?
+        let anchor: (parent: String, id: String)?
         @Binding var over: Bool
-        func validateDrop(info: DropInfo) -> Bool { model.sideDrag != nil && destination != nil && model.sideDrag != selfItem }
+        func validateDrop(info: DropInfo) -> Bool {
+            (model.sepDrag != nil && anchor != nil) || (model.sideDrag != nil && destination != nil && model.sideDrag != selfItem)
+        }
         func dropEntered(info: DropInfo) { over = validateDrop(info: info) }
         func dropExited(info: DropInfo) { over = false }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
         func performDrop(info: DropInfo) -> Bool {
             over = false
+            if let sep = model.sepDrag, let a = anchor { model.moveSeparator(sep, parent: a.parent, after: a.id); return true }
             guard let item = model.sideDrag, let dest = destination else { return false }
             model.moveSidebar(item, into: dest)
             return true
@@ -290,6 +331,23 @@ struct CollectionDrop: ViewModifier {
         func dropExited(info: DropInfo) { over = false }
         func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
         func performDrop(info: DropInfo) -> Bool { over = false; model.moveDragged(to: collection); return true }
+    }
+}
+
+/// Séparateur visuel : un filet, avec un nom facultatif à gauche.
+struct SeparatorRow: View {
+    let sep: Separator
+    let level: Int
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Rectangle().fill(Socle.C.borderControl.opacity(0.85)).frame(height: 1)
+            if !sep.name.isEmpty {
+                Text(sep.name.uppercased()).socle(Socle.T.eyebrow).foregroundStyle(Socle.C.textSubtle).lineLimit(1)
+                    .padding(.trailing, Socle.M.space2).background(Socle.C.surfaceRaised)
+            }
+        }
+        .padding(.leading, Socle.M.space2_5 + CGFloat(level) * 14).padding(.trailing, Socle.M.space2_5)
+        .frame(maxWidth: .infinity).frame(height: 22).contentShape(Rectangle())
     }
 }
 
