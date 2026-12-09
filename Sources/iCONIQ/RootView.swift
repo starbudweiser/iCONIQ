@@ -209,7 +209,8 @@ struct SidebarView: View {
     }
 
     private func row(_ item: SidebarItem, _ symbol: String, _ title: String, _ count: Int?, level: Int = 0, chevron: Bool? = nil) -> some View {
-        SideRow(symbol: symbol, title: title, count: count, level: level, chevron: chevron, selected: model.item == item) {
+        SideRow(symbol: symbol, title: title, count: count, level: level, chevron: chevron, selected: model.item == item,
+                tint: SideTint.of(item, micone: symbol == "app.badge")) {
             if case .group(let id) = item {
                 if model.expanded.contains(id) { model.expanded.remove(id) } else { model.expanded.insert(id) }
             }
@@ -298,13 +299,14 @@ struct SideRow: View {
     let level: Int
     let chevron: Bool?
     let selected: Bool
+    let tint: SideTint
     let action: () -> Void
     @State private var hover = false
     var body: some View {
         // Pas de Button : il capte la souris et empêche de glisser la ligne (réorganisation à la main).
         HStack(spacing: Socle.M.space2) {
                 if let chevron { Image(systemName: chevron ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Socle.C.textSubtle).frame(width: 8) }
-                Image(systemName: symbol).font(.system(size: 12)).frame(width: 16).foregroundStyle(selected ? Socle.C.accentText : Socle.C.textMuted)
+                Image(systemName: symbol).font(.system(size: 12)).frame(width: 16).foregroundStyle(tint.color)
                 Text(title).socle(Socle.T.body).foregroundStyle(selected ? Socle.C.textStrong : Socle.C.text).lineLimit(1)
                 Spacer(minLength: 4)
                 if let count { Text("\(count)").socle(Socle.T.caption).foregroundStyle(Socle.C.textSubtle) }
