@@ -60,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let updates = UpdateEngine.shared
         updates.configure(repo: "iCONIQ", lang: { Lang.code })
         updates.autoCheck = { UserDefaults.standard.object(forKey: "autoUpdate") as? Bool ?? true }
+        updates.autoInstall = { UserDefaults.standard.object(forKey: "autoUpdate") as? Bool ?? true }
         updates.canInstall = { AppModel.shared.progress == nil }
         updates.start()
     }
