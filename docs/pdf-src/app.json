@@ -1,0 +1,15 @@
+{
+  "nom": "iCONIQ",
+  "lettre": 0,
+  "accent": "#8b5cf6",
+  "version": "1.1.9",
+  "date": ["25 décembre 2026", "December 25, 2026"],
+  "collection": "DESKTOP MAC TOOLKIT",
+  "auteurs": "Starbudweiser & Claude Code (Anthropic)",
+  "licence": "MIT",
+  "depot": "github.com/starbudweiser/iCONIQ",
+  "icone": "../../assets/iCONIQ.png",
+  "img": "../img",
+  "sortie": "..",
+  "documents": ["presentation", "guide"]
+}
